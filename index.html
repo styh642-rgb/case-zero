@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CASE ZERO | Investigations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0e13;color:#e4e6eb;font-family:Arial,sans-serif}
+header{padding:22px 6%;border-bottom:1px solid #343842;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:15px}
+.logo{font-size:27px;font-weight:900;letter-spacing:5px}
+.red{color:#d34b4b}
+main{max-width:1150px;margin:auto;padding:35px 20px}
+.hero{padding:65px 30px;background:radial-gradient(ellipse at right,#402024,transparent 65%),linear-gradient(120deg,#171c25,#0b0e13);border:1px solid #343842;border-radius:10px}
+h1{font-size:clamp(32px,6vw,60px);margin:15px 0}
+h2{letter-spacing:2px}
+small{color:#a1a8b4;letter-spacing:2px}
+p{line-height:1.6;white-space:pre-wrap}
+button{background:#202630;color:white;border:1px solid #424854;padding:12px 18px;border-radius:5px;cursor:pointer;margin:4px}
+button:hover,button.active{background:#9e3037;border-color:#d34b4b}
+.primary{background:#9e3037}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin:20px 0}
+.panel{background:#151a22;border:1px solid #343842;padding:22px;border-radius:8px;margin:15px 0}
+.grid .panel{margin:0}
+input,textarea,select{width:100%;background:#0b0e13;border:1px solid #414754;border-radius:5px;color:white;padding:12px;margin:7px 0 16px;font:inherit}
+textarea{min-height:100px;resize:vertical}
+label{display:block;color:#b8bec8;font-size:14px}
+img{max-width:100%;max-height:320px;object-fit:contain;border-radius:5px}
+.hidden{display:none}
+.notice{color:#b7beca;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">CASE <span class="red">ZERO</span></div>
+<nav>
+<button onclick="library()">Case Library</button>
+<button onclick="studio()">Creator Studio</button>
+</nav>
+</header>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let cases=[];
+try{cases=JSON.parse(localStorage.getItem('cz_cases')||'[]')}catch(e){}
+let published=[];
+let filter='All';
+let current=null;
+let reviewed=new Set();
+let draft=null;
+function save(){
+try{localStorage.setItem('cz_cases',JSON.stringify(cases));return true}
+catch(e){alert('Storage is full. Export your case to keep a backup.');return false}
+}
+function library(){
+const all=[...published,...cases.filter(c=>!published.some(p=>p.id===c.id))];
+app.innerHTML=`
+<div class="hero">
+<small>CONFIDENTIAL INVESTIGATIONS DIVISION</small>
+<h1>EVERYONE HAS<br>A <span class="red">SECRET.</span></h1>
+<p>Examine the evidence. Question the suspects. Discover the truth.</p>
+<button class="primary" onclick="studio()">Create a Case</button>
+</div>
+<h2>CASE ARCHIVES</h2>
+${['All','Easy','Moderate','Hard'].map(d=>`<button class="${filter===d?'active':''}" onclick="filter='${d}';library()">${d}</button>`).join('')}
+<div class="grid">${all.filter(c=>filter==='All'||c.difficulty===filter).map(c=>`
+<div class="panel">
+<small>${esc(c.difficulty)} • CASE FILE</small>
+<h2>${esc(c.title)}</h2>
+<p>${esc(c.location)}</p>
+<p>${c.suspects.length} suspects • ${c.evidence.length} evidence files</p>
+<button onclick="investigate('${esc(c.id)}')">Open Investigation</button>
+</div>`).join('')||'<p>No cases available. Create your first mystery in Creator Studio.</p>'}</div>`;
+}
+function studio(){
+app.innerHTML=`
+<h2>CREATOR STUDIO</h2>
+<p>You control the story. Every character, secret and ending belongs to you.</p>
+<p class="notice">Drafts are saved in this browser only. Export backups regularly.</p>
+<button class="primary" onclick="editCase()">+ New Case</button>
+<button onclick="document.getElementById('import').click()">Import Case</button>
+<input class="hidden" type="file" id="import" accept=".json" onchange="importCase(this)">
+<div class="grid">${cases.map(c=>`
+<div class="panel">
+<small>${esc(c.difficulty)}</small>
+<h2>${esc(c.title)}</h2>
+<button onclick="editCase('${esc(c.id)}')">Edit</button>
+<button onclick="exportCase('${esc(c.id)}')">Export</button>
+<button onclick="removeCase('${esc(c.id)}')">Delete</button>
+</div>`).join('')}</div>`;
+}
+function editCase(id){
+draft=id?JSON.parse(JSON.stringify(cases.find(c=>c.id===id))):{
+id:crypto.randomUUID(),title:'',difficulty:'Easy',location:'',victim:'',story:'',suspects:[],evidence:[],culprit:'',motive:'',ending:''
+};
+editor();
+}
+function field(label,key,area=false){
+return `<label>${label}</label>${area?
+`<textarea oninput="draft.${key}=this.value">${esc(draft[key])}</textarea>`:
+`<input value="${esc(draft[key])}" oninput="draft.${key}=this.value">`}`;
+}
+function editor(){
+app.innerHTML=`
+<h2>CASE DEVELOPMENT</h2>
+<div class="panel">
+${field('Case title','title')}
+<label>Difficulty</label>
+<select onchange="draft.difficulty=this.value">
+${['Easy','Moderate','Hard'].map(d=>`<option ${draft.difficulty===d?'selected':''}>${d}</option>`).join('')}
+</select>
+${field('Location and date','location')}
+${field('Victim name and background','victim',true)}
+${field('Opening story and lore','story',true)}
+</div>
+<h2>SUSPECTS</h2>
+${draft.suspects.map((s,i)=>`
+<div class="panel">
+<label>Name</label>
+<input value="${esc(s.name)}" oninput="draft.suspects[${i}].name=this.value">
+<label>Age, occupation and personality</label>
+<textarea oninput="draft.suspects[${i}].bio=this.value">${esc(s.bio)}</textarea>
+<label>Relationship to victim</label>
+<input value="${esc(s.relationship)}" oninput="draft.suspects[${i}].relationship=this.value">
+<label>Alibi</label>
+<textarea oninput="draft.suspects[${i}].alibi=this.value">${esc(s.alibi)}</textarea>
+<label>Interrogation dialogue</label>
+<textarea oninput="draft.suspects[${i}].dialogue=this.value">${esc(s.dialogue)}</textarea>
+<label>Portrait</label>
+${s.photo?`<img src="${esc(s.photo)}">`:''}
+<input type="file" accept="image/*" onchange="photo(this,'suspects',${i})">
+<button onclick="draft.suspects.splice(${i},1);editor()">Remove Suspect</button>
+</div>`).join('')}
+<button onclick="draft.suspects.push({id:crypto.randomUUID(),name:'',bio:'',relationship:'',alibi:'',dialogue:'',photo:''});editor()">+ Add Suspect</button>
+<h2>EVIDENCE</h2>
+${draft.evidence.map((e,i)=>`
+<div class="panel">
+<label>Evidence title</label>
+<input value="${esc(e.title)}" oninput="draft.evidence[${i}].title=this.value">
+<label>Evidence description, document or messages</label>
+<textarea oninput="draft.evidence[${i}].body=this.value">${esc(e.body)}</textarea>
+${e.photo?`<img src="${esc(e.photo)}">`:''}
+<input type="file" accept="image/*" onchange="photo(this,'evidence',${i})">
+<button onclick="draft.evidence.splice(${i},1);editor()">Remove Evidence</button>
+</div>`).join('')}
+<button onclick="draft.evidence.push({title:'',body:'',photo:''});editor()">+ Add Evidence</button>
+<div class="panel">
+<h2 class="red">CONFIDENTIAL SOLUTION</h2>
+<label>Actual killer</label>
+<select onchange="draft.culprit=this.value">
+<option value="">Choose suspect</option>
+${draft.suspects.map(s=>`<option value="${esc(s.id)}" ${draft.culprit===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}
+</select>
+${field('True motive','motive',true)}
+${field('Ending and explanation','ending',true)}
+</div>
+<button class="primary" onclick="saveDraft()">Save Case</button>
+<button onclick="studio()">Cancel</button>`;
+}
+function photo(input,group,i){
+const f=input.files[0];if(!f)return;
+if(f.size>1500000){alert('Choose an image smaller than 1.5 MB.');return}
+const target=draft;
+const reader=new FileReader();
+reader.onload=()=>{if(draft!==target)return;draft[group][i].photo=reader.result;editor()};
+reader.readAsDataURL(f);
+}
+function saveDraft(){
+if(!draft.title.trim()){alert('Give your case a title.');return}
+if(!draft.suspects.some(s=>s.id===draft.culprit)){alert('Choose the killer before saving.');return}
+cases=cases.filter(c=>c.id!==draft.id);
+cases.push(draft);
+if(save())studio();
+}
+function removeCase(id){
+if(confirm('Delete this case?')){cases=cases.filter(c=>c.id!==id);save();studio()}
+}
+function exportCase(id){
+const c=cases.find(c=>c.id===id);
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
+a.download='case-'+c.id+'.json';a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function importCase(input){
+try{
+const c=JSON.parse(await input.files[0].text());
+if(!c.title||!Array.isArray(c.suspects)||!Array.isArray(c.evidence))throw Error();
+c.id=crypto.randomUUID();cases.push(c);save();studio();
+}catch(e){alert('Invalid case file.')}
+}
+function investigate(id){
+current=[...published,...cases].find(c=>c.id===id);
+reviewed=new Set();caseView();
+}
+function caseView(){
+app.innerHTML=`
+<button onclick="library()">Back to Archives</button>
+<div class="hero">
+<small>${esc(current.difficulty)} • ACTIVE INVESTIGATION</small>
+<h1>${esc(current.title)}</h1>
+<p>${esc(current.location)}</p>
+<p>${esc(current.story)}</p>
+</div>
+<div class="panel"><h2>VICTIM PROFILE</h2><p>${esc(current.victim)}</p></div>
+<h2>PERSONS OF INTEREST</h2>
+<div class="grid">${current.suspects.map((s,i)=>`
+<div class="panel">
+${s.photo?`<img src="${esc(s.photo)}">`:''}
+<h2>${esc(s.name)}</h2>
+<p>${esc(s.bio)}</p>
+<p>${esc(s.relationship)}</p>
+<button onclick="interview(${i})">Interrogate</button>
+</div>`).join('')}</div>
+<h2>EVIDENCE LOCKER</h2>
+<div class="grid">${current.evidence.map((e,i)=>`
+<div class="panel">
+<h3>${esc(e.title)}</h3>
+<button onclick="evidence(${i})">${reviewed.has(i)?'Reviewed':'Examine Evidence'}</button>
+</div>`).join('')}</div>
+<p>${reviewed.size} / ${current.evidence.length} evidence files reviewed</p>
+<div class="panel">
+<h2>FINAL ACCUSATION</h2>
+<label>Who committed the murder?</label>
+<select id="accused">
+${current.suspects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}
+</select>
+<label>Your theory and motive</label>
+<textarea id="theory"></textarea>
+<button class="primary" onclick="accuse()">Submit Accusation</button>
+</div>`;
+}
+function interview(i){
+const s=current.suspects[i];
+app.innerHTML=`<button onclick="caseView()">Back to Case</button>
+<div class="panel">
+${s.photo?`<img src="${esc(s.photo)}">`:''}
+<h2>${esc(s.name)}</h2>
+<h3>Alibi</h3><p>${esc(s.alibi)}</p>
+<h3>Interview Transcript</h3><p>${esc(s.dialogue)}</p>
+</div>`;
+}
+function evidence(i){
+reviewed.add(i);const e=current.evidence[i];
+app.innerHTML=`<button onclick="caseView()">Back to Case</button>
+<div class="panel"><small>CONFIDENTIAL EVIDENCE</small>
+<h2>${esc(e.title)}</h2>
+${e.photo?`<img src="${esc(e.photo)}">`:''}
+<p>${esc(e.body)}</p></div>`;
+}
+function accuse(){
+const suspect=document.getElementById('accused').value;
+const theory=document.getElementById('theory').value;
+if(!theory.trim()){alert('Explain your theory first.');return}
+const correct=suspect===current.culprit;
+app.innerHTML=`<div class="hero">
+<small>INVESTIGATION RESULT</small>
+<h1>${correct?'CASE SOLVED':'WRONG SUSPECT'}</h1>
+<p>${correct?'You identified the killer.':'Your accusation was incorrect.'}</p>
+<p>Your theory: ${esc(theory)}</p>
+<h2>THE TRUTH</h2>
+<p>Killer: ${esc(current.suspects.find(s=>s.id===current.culprit)?.name)}</p>
+<p>Motive: ${esc(current.motive)}</p>
+<p>${esc(current.ending)}</p>
+<button onclick="library()">Return to Archives</button>
+</div>`;
+}
+library();
+fetch('./cases.json').then(r=>r.ok?r.json():[]).then(data=>{
+if(Array.isArray(data)){published=data;if(!current&&!draft)library()}
+}).catch(()=>{});
+</script>
+</body>
+</html>
